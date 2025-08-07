@@ -1,0 +1,1239 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        -176
+      ],
+      "id": "c5fc7992-6deb-456e-b6a9-3d8bb01344c0",
+      "name": "When clicking ‘Test workflow’"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        688,
+        -304
+      ],
+      "id": "bdd4fc3b-c32d-4b82-87e0-0c5fd6c8f97b",
+      "name": "Remove Duplicates"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json.data\nconst website =$('Edit Fields').first().json.Websites\n\n// Extract domain from website\nconst domain = website.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0];\n\n// 1. Regular email regex\nconst emailRegex = /\\b[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}\\b/g;\nconst textEmails = input.match(emailRegex) || [];\n\n// 2. Extract from mailto: links\nconst mailtoRegex = /mailto:([a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,})/gi;\nconst mailtoMatches = input.match(mailtoRegex) || [];\nconst mailtoEmails = mailtoMatches.map(match => \n  match.replace(/^mailto:/i, '').split('?')[0]\n);\n\n// Combine and deduplicate\nconst allMatches = [...textEmails, ...mailtoEmails];\nconst uniqueEmails = [...new Set(allMatches)];\n\n// Filter by domain\nconst filteredEmails = uniqueEmails.filter(email => {\n  const emailDomain = email.split('@')[1].toLowerCase();\n  return emailDomain === domain.toLowerCase();\n});\n\nreturn {\n  json: {\n    website: website,\n    emails: filteredEmails\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        144
+      ],
+      "id": "02064e1f-ed27-487b-a293-571b1dd4b6cc",
+      "name": "Extract Emails",
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// As n8n does not support external libraries, we can use a simple regex to extract URLs from the HTML content\nconst urlRegex = /href=\"([^\"]*)\"/g;\n\nconst items = $input.all().map((item) => item.json);\nconst updatedItems = items.map((item) => {\n  const matches = item.data.match(urlRegex);\n  if (matches) {\n    item.urls = matches.map((match) => {\n      let url = match.replace('href=\"', \"\").replace('\"', \"\");\n      if (url.startsWith(\"/\")) {\n        url = `${item.Websites}${url}`;\n      }\n      return url;\n    });\n  }\n  return item;\n});\n\nreturn updatedItems;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        -304
+      ],
+      "id": "19d16628-da21-400f-aa53-b1dc018b5adb",
+      "name": "Extract URLs",
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.Websites }}",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        -304
+      ],
+      "id": "27deed48-4b19-45ed-af3a-0914fb6b2323",
+      "name": "Scrape Google Maps",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        144
+      ],
+      "id": "8dd4247a-6ce2-47d2-b98f-61f5afd9a41f",
+      "name": "Scrape Site",
+      "alwaysOutputData": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -880,
+        -176
+      ],
+      "id": "fc2b81be-7b34-4a01-9bd5-8127023fea78",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e303461c-66ad-443a-ad01-88902a98c929",
+              "leftValue": "={{ $json.Websites }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "848af22c-cdcc-4067-addd-2ffb9fad10d6",
+              "leftValue": "={{ $json.Status }}",
+              "rightValue": "Done",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -656,
+        -176
+      ],
+      "id": "267f7afc-3f35-45c1-a1b6-4fcaf1b1906c",
+      "name": "Filter"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -48,
+        -912
+      ],
+      "id": "b0932774-ea96-443c-9bdd-03d1f33a4786",
+      "name": "Wait3",
+      "webhookId": "0fe34756-6e43-4603-8891-5747a9a6500a"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 358439024,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=358439024"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Emails ": "={{ $json.emails }}"
+          },
+          "matchingColumns": [
+            "Emails "
+          ],
+          "schema": [
+            {
+              "id": "Emails ",
+              "displayName": "Emails ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        176,
+        -912
+      ],
+      "id": "ff4a3fd6-9d02-4ae2-8d31-2f20affe9b0e",
+      "name": "Add to Sheet (or whatever you want!)1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        -304
+      ],
+      "id": "840e055e-d895-4dd6-a567-984abd65e401",
+      "name": "Remove Duplicates1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e703a32e-2861-4138-8933-6df68e8c03e4",
+              "leftValue": "={{ $json.data }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2656,
+        144
+      ],
+      "id": "715d3ae3-f3fd-4e59-af9f-114c3eb6ad76",
+      "name": "Filter1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "maxItems": 150
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        -176
+      ],
+      "id": "19ee56af-ebe4-47cc-9054-d246edf8e258",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=List of urls :{{ $json.urls }} \nYou are a smart web-scraping assistant.\n\nYour task is to analyze a list of URLs and return a clean list of those URLs seperate by ','  that are most likely to contain **email addresses of a contact person or company representative**.\n\n---\n\n🔧 Instructions:\n\n- You will be given a list of **internal page URLs** from a company website.\n- Your job is to filter this list and return only the URLs that are likely to contain:\n  - A contact person's email address\n  - A contact form\n  - Team or staff profiles\n  - Any company communication pages\n- Prioritize URLs that contain or are related to the following **keywords** (case-insensitive, partial matches allowed):  \n  `contact`, `about`, `team`, `staff`, `founder`, `leadership`, `people`, `profile`, `management`, `connect`, `support`, `help`, `reach`, `bio`, `directory`\n- Also include any URL where the path or content contains `mailto:` or an email pattern with `@`.\n- Ignore:\n  - URLs linking to files (like `.pdf`, `.docx`, `.zip`, `.jpg`, etc.)\n  - Product pages, blog posts, or galleries unless they contain one of the keywords above\n-if url starts with '/' then append main domain url before it \n- Remove duplicates and return a clean array \n- retun only array of urls and avoid url that dont starts with 'https://'\n\n\nAlways return your response in this exact JSON format:\n{\n  \"urls\": [\"url1\", \"url2\", \"url3\"]\n}\n\nDo not include any other text, explanations, or formatting. Only return the JSON object.\n\n",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        912,
+        -304
+      ],
+      "id": "37b45af9-2268-4889-b6ce-a6de9bc9fe06",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -1104,
+        400
+      ],
+      "id": "136b4285-ef24-49c3-a6d6-1009b98d5bf2",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "GvzYWDun9hIlmW6Y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Debug version to identify the problem\nconst allResults = [];\n\nconsole.log(`Total input items: ${$input.all().length}`);\n\nfor (const inputItem of $input.all()) {\n  console.log(`Processing item:`, JSON.stringify(inputItem.json, null, 2));\n  \n  let urls = [];\n  \n  try {\n    // Get the raw output from AI node\n    const rawOutput = inputItem.json.output || inputItem.json;\n    console.log(`Raw output type: ${typeof rawOutput}`);\n    console.log(`Raw output:`, rawOutput);\n    \n    // If it's already parsed as object, use directly\n    if (typeof rawOutput === 'object' && rawOutput.urls) {\n      console.log(`Found object with urls:`, rawOutput.urls);\n      urls = rawOutput.urls;\n    } \n    // If it's a string, parse it\n    else if (typeof rawOutput === 'string') {\n      console.log(`Processing string output`);\n      const cleaned = rawOutput.replace(/```json|```/g, '').trim();\n      console.log(`Cleaned string:`, cleaned);\n      const parsed = JSON.parse(cleaned);\n      console.log(`Parsed object:`, parsed);\n      urls = parsed.urls || [];\n    }\n    else {\n      console.log(`Output format not recognized`);\n    }\n    \n    console.log(`URLs found:`, urls);\n    \n    // Convert each URL to separate items\n    urls.forEach((url, index) => {\n      console.log(`Processing URL ${index}:`, url);\n      if (url && typeof url === 'string' && url.trim()) {\n        allResults.push({ json: { url: url.trim() } });\n      }\n    });\n    \n  } catch (error) {\n    console.log(`Error processing input: ${error.message}`);\n    console.log(`Error details:`, error);\n  }\n}\n\nconsole.log(`Final results count: ${allResults.length}`);\nconsole.log(`Final results:`, allResults);\n\nreturn allResults;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        -304
+      ],
+      "id": "00299d4e-531d-431a-a324-22e8d4e89c9c",
+      "name": "Code",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -1104,
+        192
+      ],
+      "id": "32da954c-0bf9-4e78-abea-6e36df48a203",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "GvzYWDun9hIlmW6Y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -208,
+        -176
+      ],
+      "id": "a1bcf0bd-8d5b-4d26-bef6-564360d9a3b0",
+      "name": "Main Loop",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2208,
+        128
+      ],
+      "id": "149ab1c3-15df-46e4-aaa0-c59370da7af5",
+      "name": "Sub loop",
+      "executeOnce": false,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": "deepseek/deepseek-r1-distill-llama-70b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        -80
+      ],
+      "id": "acff5f01-59f8-45da-8ad4-6516af5ac5f4",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "TCv3lYiaz9UhMUHv",
+          "name": "OpenRouter account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputArray = $input.first().json.emails;  // your array of URLs or strings\n\nconst keywords = [\n  \"contact\", \"about\", \"care\", \"carrer\", \"team\", \"staff\", \"founder\", \"leadership\", \"people\",\n  \"profile\", \"management\", \"connect\", \"support\", \"help\", \"reach\", \"bio\", \"directory\"\n];\n\n// Create case-insensitive regex for all keywords\nconst keywordRegex = new RegExp(keywords.join(\"|\"), \"i\");\n\nconst website = $('Edit Fields').first().json.Websites\n\n// Filter and deduplicate matching emails\nconst filtered = Array.from(new Set(\n  inputArray.filter(item => keywordRegex.test(item))\n));\n\nreturn {\n  json: {\n    website: website,\n    filtered: filtered\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3104,
+        144
+      ],
+      "id": "66975dbc-41cb-4f57-b9d6-5d13eba5ad7c",
+      "name": "Code1",
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Testing ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Websites": "={{ $('Edit Fields').item.json.Websites }}",
+            "Status": "Done"
+          },
+          "matchingColumns": [
+            "Websites"
+          ],
+          "schema": [
+            {
+              "id": "Websites",
+              "displayName": "Websites",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": " ",
+              "displayName": " ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        3328,
+        144
+      ],
+      "id": "fef45424-5b61-4303-8e72-32672f48392d",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cd2aeb72-d9b8-40f3-9489-be6449b00252",
+              "name": "Websites",
+              "value": "={{ $json.Websites }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        -304
+      ],
+      "id": "f5dd803c-9584-4cf3-9cbc-af574d3ffc50",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2532e456-71b6-493b-bdd6-c848d6e1cd52",
+              "leftValue": "={{ $json.url }}",
+              "rightValue": "mailto",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -304
+      ],
+      "id": "4692c007-6c39-4477-a652-af5b32bcef8c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Testing ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 534045964,
+          "mode": "list",
+          "cachedResultName": "Sheet3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=534045964"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Website ": "={{ $json.website }}",
+            "Email ": "={{ $json.extractedEmail }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Website ",
+              "displayName": "Website ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email ",
+              "displayName": "Email ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2624,
+        -400
+      ],
+      "id": "e2760182-0d26-4102-b783-1a7e0623ec86",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the email from the first input item and extract the part after \":\"\nconst email =$input.first().json.url\nconst website=$('Edit Fields').first().json.Websites\nconst extractedEmail = email.split(\":\")[1];\n\n// Return in n8n format\nreturn [{ json: { extractedEmail: extractedEmail ,website:website} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -400
+      ],
+      "id": "adf6ec65-b2d4-4dce-bd2a-80f63a217c4f",
+      "name": "Code2",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Testing ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 534045964,
+          "mode": "list",
+          "cachedResultName": "Sheet3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=534045964"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Website ": "={{ $('Edit Fields').item.json.Websites }}",
+            "Email ": "={{ $('Code1').item.json.filtered }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Website ",
+              "displayName": "Website ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email ",
+              "displayName": "Email ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        3552,
+        224
+      ],
+      "id": "9f891446-bad2-4293-82da-7a39a3a8c60d",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU",
+          "mode": "list",
+          "cachedResultName": "Testing ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nmJgzOg5q6zsGNiCw-uycC6tO8nkIlf-4h726j4Z5xU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Websites": "={{ $json['Website '] }}",
+            "Status": "in Pending "
+          },
+          "matchingColumns": [
+            "Websites"
+          ],
+          "schema": [
+            {
+              "id": "Websites",
+              "displayName": "Websites",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        2848,
+        -336
+      ],
+      "id": "aa484c0b-4cba-4314-8e98-4f2b31e9d9cd",
+      "name": "Append or update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1VUDLfwNje6IS19y",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2176,
+        -336
+      ],
+      "id": "25ab0ed0-0ade-43e2-8dc3-d436d8f22f02",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "content": "## Loads list of website to read\n",
+        "height": 304,
+        "width": 640,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        -288
+      ],
+      "id": "3356c0b6-76c5-4b0d-b3b4-3bc9328b2f26",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Send Completion Mail\n",
+        "height": 400,
+        "width": 432,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -976
+      ],
+      "id": "17f551d7-6100-4a72-991c-9b3a1df9ba83",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Collect all the internal links of website \n Using ai to find all the links where we might can find emails such as (contact us , about us , people etc)\n \n",
+        "height": 512,
+        "width": 1952,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -464
+      ],
+      "id": "c7945315-c54c-48d8-88ee-29434ecdb31e",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Links containing Direct Mailto button \nCollect all links of button that have mail to link and add them onto sheet \n \n",
+        "height": 384,
+        "width": 928,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        -496
+      ],
+      "id": "e3f5b99e-1963-45a5-bb37-076732ea8786",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Looping internal links of website\nExtracting every emails from website and then adding to the google sheet \n \n",
+        "height": 464,
+        "width": 1744,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2096,
+        16
+      ],
+      "id": "eba46790-b38c-4258-a0f2-a384bf4a720b",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Emails": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract URLs": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Google Maps": {
+      "main": [
+        [
+          {
+            "node": "Extract URLs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Main Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Site": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sub loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "Add to Sheet (or whatever you want!)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Extract Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Main Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Main Loop": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub loop": {
+      "main": [
+        [
+          {
+            "node": "Main Loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scrape Site",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Scrape Google Maps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sub loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Sub loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "8c205dd8-6f4b-4128-932e-eebc08db390c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a769c395cd23155d92732911b597eaa27d02f97246cb998d1b1e2477674a3aeb"
+  },
+  "id": "dskBD3IweZTuWFPx",
+  "tags": [
+    {
+      "createdAt": "2025-07-30T03:15:31.002Z",
+      "updatedAt": "2025-07-30T03:15:31.002Z",
+      "id": "stmStI2lsrVpZodH",
+      "name": "N8N Course"
+    }
+  ]
+}
